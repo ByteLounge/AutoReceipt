@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useStudents } from '../hooks/useStudents';
 import type { Student } from '../types';
-import { AlertCircle, FileDown, Plus, Receipt, Search, Trash2, UserX } from 'lucide-react';
+import { AlertCircle, FileDown, Pencil, Plus, Receipt, Search, Trash2, UserX } from 'lucide-react';
 import clsx from 'clsx';
 import NewStudentModal from '../components/NewStudentModal';
+import EditStudentModal from '../components/EditStudentModal';
 import PaymentModal from '../components/PaymentModal';
 import { generateReceiptPDF } from '../utils/generateReceipt';
 
@@ -14,6 +15,7 @@ const Students: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<string>('All');
   
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [selectedStudentForEdit, setSelectedStudentForEdit] = useState<Student | null>(null);
   const [selectedStudentForPay, setSelectedStudentForPay] = useState<Student | null>(null);
 
   const handleDelete = async (id: string) => {
@@ -157,6 +159,14 @@ const Students: React.FC = () => {
                 )}
 
                 <button
+                  onClick={() => setSelectedStudentForEdit(student)}
+                  className="p-2.5 text-amber-600 border border-amber-100 hover:text-amber-700 hover:bg-amber-50 rounded-xl transition-colors active:scale-95"
+                  title="Edit Student & Fee Plan"
+                >
+                  <Pencil className="w-5 h-5" />
+                </button>
+
+                <button
                   onClick={() => generateReceiptPDF(student)}
                   className="p-2.5 text-blue-600 border border-blue-100 hover:text-blue-700 hover:bg-blue-50 rounded-xl transition-colors active:scale-95"
                   title="Download Fee Card"
@@ -178,6 +188,12 @@ const Students: React.FC = () => {
       </div>
 
       {isNewModalOpen && <NewStudentModal onClose={() => setIsNewModalOpen(false)} />}
+      {selectedStudentForEdit && (
+        <EditStudentModal
+          student={selectedStudentForEdit}
+          onClose={() => setSelectedStudentForEdit(null)}
+        />
+      )}
       {selectedStudentForPay && (
         <PaymentModal 
           student={selectedStudentForPay} 
