@@ -23,6 +23,33 @@ const NewStudentModal: React.FC<Props> = ({ onClose }) => {
     remarks: ''
   });
 
+  const [isCustomFee, setIsCustomFee] = useState(false);
+  const [customAnnualFees, setCustomAnnualFees] = useState('');
+  const [customInstallments, setCustomInstallments] = useState<string[]>(['']);
+
+  const handleInstallmentCountChange = (count: number) => {
+    const safeCount = Math.max(1, Math.min(12, count));
+    setCustomInstallments(prev => {
+      if (safeCount > prev.length) {
+        return [...prev, ...Array(safeCount - prev.length).fill('')];
+      }
+      return prev.slice(0, safeCount);
+    });
+  };
+
+  const handleCustomInstallmentChange = (index: number, value: string) => {
+    setCustomInstallments(prev => {
+      const updated = [...prev];
+      updated[index] = value;
+      return updated;
+    });
+  };
+
+  const customInstallmentsSum = customInstallments.reduce(
+    (sum, val) => sum + (Number(val) || 0),
+    0
+  );
+
   const getFeeStructure = (grade: number) => {
     if (grade === 10) {
       return { annualFees: 15000, installments: [7500, 7500] };
@@ -35,8 +62,35 @@ const NewStudentModal: React.FC<Props> = ({ onClose }) => {
     setLoading(true);
 
     const grade = parseInt(formData.grade);
-    const joiningInstallment = parseInt(formData.joiningInstallment);
-    const feeStructure = getFeeStructure(grade);
+    const joiningInstallment = isCustomFee ? 1 : parseInt(formData.joiningInstallment);
+    const feeStructure = isCustomFee
+      ? {
+          annualFees: Number(customAnnualFees) || customInstallmentsSum,
+          installments: customInstallments.map(val => Number(val) || 0)
+        }
+      : getFeeStructure(grade);
+
+    if (isCustomFee) {
+      if (feeStructure.annualFees <= 0) {
+        alert('Please enter a valid total fee amount.');
+        setLoading(false);
+        return;
+      }
+      if (feeStructure.installments.some(amt => amt <= 0)) {
+        alert('Please enter a valid amount greater than 0 for every installment.');
+        setLoading(false);
+        return;
+      }
+      if (customInstallmentsSum !== feeStructure.annualFees) {
+        const proceed = window.confirm(
+          `Sum of installments (₹${customInstallmentsSum.toLocaleString()}) does not match Total Fees (₹${feeStructure.annualFees.toLocaleString()}). Continue anyway?`
+        );
+        if (!proceed) {
+          setLoading(false);
+          return;
+        }
+      }
+    }
 
     // Calculate initial pending balance
     let initialPending = 0;
@@ -169,18 +223,101 @@ const NewStudentModal: React.FC<Props> = ({ onClose }) => {
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 ml-1">Joining Installment</label>
-              <select
-                className="w-full px-4 py-4 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none cursor-pointer text-base font-semibold"
-                value={formData.joiningInstallment}
-                onChange={e => setFormData({...formData, joiningInstallment: e.target.value})}
-              >
-                <option value="1">1st Installment</option>
-                <option value="2">2nd Installment</option>
-                {formData.grade !== '10' && <option value="3">3rd Installment</option>}
-              </select>
+            {!isCustomFee && (
+              <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 ml-1">Joining Installment</label>
+                <select
+                  className="w-full px-4 py-4 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none cursor-pointer text-base font-semibold"
+                  value={formData.joiningInstallment}
+                  onChange={e => setFormData({...formData, joiningInstallment: e.target.value})}
+                >
+                  <option value="1">1st Installment</option>
+                  <option value="2">2nd Installment</option>
+                  {formData.grade !== '10' && <option value="3">3rd Installment</option>}
+                </select>
+              </div>
+            )}
+
+            <div className="col-span-1 md:col-span-2">
+              <div className="bg-amber-50/60 p-4 rounded-2xl border border-amber-200 flex items-center">
+                <input
+                  type="checkbox"
+                  id="isCustomFee"
+                  className="w-5 h-5 text-amber-600 rounded focus:ring-amber-500 cursor-pointer"
+                  checked={isCustomFee}
+                  onChange={e => {
+                    const checked = e.target.checked;
+                    setIsCustomFee(checked);
+                    if (checked && !customAnnualFees) {
+                      const defaults = getFeeStructure(parseInt(formData.grade));
+                      setCustomAnnualFees(defaults.annualFees.toString());
+                      setCustomInstallments(defaults.installments.map(String));
+                    }
+                  }}
+                />
+                <label htmlFor="isCustomFee" className="ml-3 text-sm font-semibold text-amber-900 cursor-pointer">
+                  Custom / manual fee structure (for mid-year admissions)
+                </label>
+              </div>
             </div>
+
+            {isCustomFee && (
+              <div className="col-span-1 md:col-span-2 bg-gray-50/80 p-4 md:p-5 rounded-2xl border-2 border-gray-100 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 ml-1">Total Fees (₹)</label>
+                    <input
+                      required
+                      type="number"
+                      min="1"
+                      className="w-full px-4 py-3 bg-white border-2 border-gray-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none text-base font-semibold"
+                      placeholder="e.g. 9000"
+                      value={customAnnualFees}
+                      onChange={e => setCustomAnnualFees(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 ml-1">No. of Installments</label>
+                    <input
+                      required
+                      type="number"
+                      min="1"
+                      max="12"
+                      className="w-full px-4 py-3 bg-white border-2 border-gray-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none text-base font-semibold"
+                      value={customInstallments.length}
+                      onChange={e => handleInstallmentCountChange(parseInt(e.target.value) || 1)}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2 ml-1">
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest">Installment Amounts (₹)</label>
+                    <span className={`text-xs font-bold ${Number(customAnnualFees) > 0 && customInstallmentsSum !== Number(customAnnualFees) ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      Sum: ₹{customInstallmentsSum.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {customInstallments.map((amount, idx) => (
+                      <div key={idx}>
+                        <label className="block text-[11px] font-semibold text-gray-500 mb-1 ml-1">
+                          Installment {idx + 1}
+                        </label>
+                        <input
+                          required
+                          type="number"
+                          min="1"
+                          className="w-full px-3 py-2.5 bg-white border-2 border-gray-100 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none text-sm font-semibold"
+                          placeholder="Amount"
+                          value={amount}
+                          onChange={e => handleCustomInstallmentChange(idx, e.target.value)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="col-span-1 md:col-span-2">
               <div className="bg-blue-50/50 p-4 rounded-2xl border border-blue-100 flex items-center">

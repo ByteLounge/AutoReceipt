@@ -107,7 +107,10 @@ export const generateReceiptPDF = (student: Student) => {
   for (let i = student.joiningInstallment - 1; i < student.feeStructure.installments.length; i++) {
     const instNum = i + 1;
     const pastPayment = student.paymentHistory.find(p => p.installmentNumber === instNum);
-    const nth = instNum === 1 ? '1st' : instNum === 2 ? '2nd' : '3rd';
+    const mod100 = instNum % 100;
+    const mod10 = instNum % 10;
+    const suffix = mod100 >= 11 && mod100 <= 13 ? 'th' : mod10 === 1 ? 'st' : mod10 === 2 ? 'nd' : mod10 === 3 ? 'rd' : 'th';
+    const nth = `${instNum}${suffix}`;
     
     if (pastPayment) {
         body.push([
